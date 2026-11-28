@@ -76,6 +76,20 @@ github:douglarek/dsh-subagent-agy
 
 `tail -f latest.md` 可近实时查看；DSH 文件预览打开 `.md` 即可阅读。
 
+## 执行过程面板（右侧栏）
+
+插件内置浏览器端右侧栏面板与 Host HTTP 接口，可以直接在 DSH Web 界面里查看当前父会话下的 `agy` 子代理运行列表和完整执行过程：
+
+- **面板在哪 / 怎么打开**：
+  1. 在对话里的任意 `subagent_agy` 工具调用卡片右侧点击 **「查看执行过程 →」**，即可展开右侧栏并定位到 `agy 执行记录`（tab kind：`agy-runs`）。
+  2. 也可以在右侧栏新建标签页的引导页（Guide）里点击 **「agy 执行记录」** 直接打开。
+- **实时刷新**：选中运行中的 run（`status = running`）时，面板每 1.5 秒自动轮询刷新列表与 `.md` 内容；切走标签页、收起侧栏或切换会话时自动停止轮询。
+- **Host 数据接口**（由 `panel/index.js` 注册）：
+  - `GET /api/agy-runs?session=<id>`：返回该父会话最近 50 条 run 元数据列表（按 `startedAt` 倒序）。
+  - `GET /api/agy-runs?session=<id>&run=<stem>&format=md|jsonl&offset=<n>`：返回对应 `.md` 全文或 `.jsonl` 从第 `n` 行起的增量文本分片（响应头带 `Cache-Control: no-store`）。
+- **为什么 `cordis.patch.yml` 挂载改成裸包名**：
+  DSH 的 `dsh-client-modules` 在扫描哪些已加载插件提供 `./client` 浏览器包时，会用 `exactPackageSpecifier` 检查 loader 行的 `name`。像 `@douglarek/dsh-subagent-agy/provider` 这样的子路径会被判定为非包根描述符而跳过，永远不会加载 `client.js`；把主行 `name` 改为裸包名 `@douglarek/dsh-subagent-agy`（通过 `package.json` 的 `exports["."]` 仍指向 `./provider/index.js`）后，Host 行为完全不变，同时客户端即可正常被扫描和装载。
+
 ## 常见问题
 
 ### 委派立刻失败：`spawn agy ENOENT`

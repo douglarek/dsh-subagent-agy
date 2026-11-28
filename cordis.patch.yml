@@ -1,7 +1,7 @@
 # Provider: Antigravity CLI over its ACP stdio server.
 - insert:
     - id: subagent-agy
-      name: '@douglarek/dsh-subagent-agy/provider'
+      name: '@douglarek/dsh-subagent-agy'
       config:
         providerName: agy
         # Bare name resolves through PATH; point at an absolute path when the
@@ -20,3 +20,7 @@
       config:
         provider: agy
         toolName: subagent_agy
+    - id: panel-subagent-agy
+      name: '@douglarek/dsh-subagent-agy/panel'
+      config:
+        transcriptDir: ''
