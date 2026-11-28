@@ -14,9 +14,13 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 const name = "tool-subagent-agy";
 const inject = ["tools", "subagents", "systemPrompt"];
 const SESSION_KEY = /[A-Za-z0-9_-]{1,32}/;
-/** Build the activation label that carries the optional session key. */
-function activationLabel(description, session) {
-	return session === void 0 ? description : `${description} [agy:${session}]`;
+/** Label carries the tool-call tags the run panel matches, then `[agy:<key>]`. */
+function activationLabel(description, session, callId, rootCallId) {
+	const tags = [];
+	if (callId !== void 0) tags.push(`[call:${callId}]`);
+	if (rootCallId !== void 0 && rootCallId !== callId) tags.push(`[root:${rootCallId}]`);
+	const call = tags.length === 0 ? "" : " " + tags.join("");
+	return `${description}${call}${session === void 0 ? "" : ` [agy:${session}]`}`;
 }
 const Config = z.object({
 	provider: z.string().default("agy"),
@@ -85,7 +89,12 @@ function apply(ctx, config) {
 				exec.signal.throwIfAborted();
 				const started = await ctx.subagents.startActivation({
 					provider: config.provider,
-					label: activationLabel(args.description, args.session),
+					label: activationLabel(
+						args.description,
+						args.session,
+						typeof exec.callId === "string" ? exec.callId : void 0,
+						typeof exec.rootCallId === "string" ? exec.rootCallId : void 0,
+					),
 					prompt: [{
 						type: "text",
 						text: args.prompt

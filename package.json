@@ -1,6 +1,6 @@
 {
   "name": "@douglarek/dsh-subagent-agy",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Antigravity (agy) subagent provider for DeepSeek Harness, over ACP",
   "type": "module",
   "private": false,

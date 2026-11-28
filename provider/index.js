@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Readable, Writable } from "node:stream";
 import { PROTOCOL_VERSION, client, methods, ndJsonStream } from "@agentclientprotocol/sdk";
 import { brandString } from "@deepseek-ai/dsh-brand";
+import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, symlink, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -339,6 +340,13 @@ async function startAcpRun(request, spec) {
 				});
 				startupStage = "new-session";
 				const session = await resumeOrCreateSession(agent, spec);
+				const models = session.models;
+				const currentModelId = typeof models?.currentModelId === "string" ? models.currentModelId : "";
+				const chosenModelId = spec.model.length > 0 ? spec.model : currentModelId;
+				const modelName = Array.isArray(models?.availableModels)
+					? models.availableModels.find((entry) => entry?.modelId === chosenModelId)?.name ?? chosenModelId
+					: chosenModelId;
+				if (typeof modelName === "string" && modelName.length > 0) await spec.transcript?.setModel?.(modelName);
 				resumed = session.resumed === true;
 				const returnedSessionId = Reflect.get(session, "sessionId");
 				if (typeof returnedSessionId !== "string") throw new AcpRunFailure({
@@ -469,6 +477,25 @@ function sessionKeyFromLabel(label) {
 	const match = /\[agy:([A-Za-z0-9_-]{1,32})\]\s*$/.exec(label ?? "");
 	return match === null ? void 0 : match[1];
 }
+function labelTag(label, tag) {
+	const pattern = new RegExp("\\[" + tag + ":([A-Za-z0-9._:-]{1,128})\\]");
+	const match = pattern.exec(label ?? "");
+	return match === null ? void 0 : match[1];
+}
+/** Resolve a bare command through PATH and the usual user bin directories. */
+function resolveCommand(command) {
+	if (command.includes("/")) return command;
+	const dirs = String(process.env.PATH ?? "").split(":").filter(Boolean);
+	dirs.push(join(homedir(), ".local", "bin"), "/usr/local/bin", "/opt/homebrew/bin");
+	for (const dir of dirs) {
+		const candidate = join(dir, command);
+		try {
+			if (existsSync(candidate)) return candidate;
+		} catch {}
+	}
+	return command;
+}
+
 /** Default transcript root: one directory per parent Session under the DSH home. */
 function defaultTranscriptRoot() {
 	return join(homedir(), ".dsh", "agy-runs");
@@ -528,6 +555,11 @@ var RunTranscript = class {
 			this.meta.warn?.(error);
 		}
 	}
+	/** Record the model ACP reported for this session. */
+	async setModel(model) {
+		this.meta.model = model;
+		await this.writeMeta();
+	}
 	async writeMeta(extra = {}) {
 		if (!this.ready) return;
 		try {
@@ -537,6 +569,8 @@ var RunTranscript = class {
 				cwd: this.meta.cwd,
 				provider: this.meta.provider,
 				model: this.meta.model,
+				...this.meta.callId === void 0 ? {} : { callId: this.meta.callId },
+				...this.meta.rootCallId === void 0 ? {} : { rootCallId: this.meta.rootCallId },
 				transcript: this.mdPath,
 				startedAt: new Date(this.startedAt).toISOString(),
 				...this.terminal,
@@ -563,6 +597,11 @@ var RunTranscript = class {
 			return;
 		}
 		const kind = update.sessionUpdate;
+		if (kind === "session_info_update" && typeof update.title === "string" && update.title.length > 0) {
+			this.terminal.title = update.title;
+			await this.writeMeta();
+			return;
+		}
 		if (kind === "agent_message_chunk") {
 			const text = contentText(update.content);
 			if (text.length > 0) {
@@ -695,6 +734,8 @@ var AcpProvider = class {
 		const parentSessionId = String(request.parent?.session?.id ?? request.parent?.id ?? "unknown");
 		const dir = join(transcriptRoot(this.config.transcriptDir), parentSessionId);
 		const sessionKey = sessionKeyFromLabel(request.label) ?? parentSessionId;
+		const callId = labelTag(request.label, "call");
+		const rootCallId = labelTag(request.label, "root");
 		const recordPath = join(dir, "sessions", `${sessionKey}.json`);
 		const runId = randomUUID();
 		const transcript = new RunTranscript(dir, {
@@ -704,13 +745,15 @@ var AcpProvider = class {
 			cwd,
 			provider: this.name,
 			model: this.config.model,
+			...callId === void 0 ? {} : { callId },
+			...rootCallId === void 0 ? {} : { rootCallId },
 			warn: (error) => this.ctx.logger.warn(`subagent-agy "${this.name}": transcript unavailable: ${toError(error).message}`)
 		});
 		await transcript.init();
 		const resumeSessionId = this.config.reuseSession ? await readSessionRecord(recordPath, cwd) : void 0;
 		try {
 			return await startAcpRun(request, {
-				command: this.config.command,
+				command: resolveCommand(this.config.command),
 				args: this.config.args,
 				cwd,
 				permission: this.config.permission,

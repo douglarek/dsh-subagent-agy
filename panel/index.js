@@ -1,27 +1,21 @@
 import z from "@deepseek-ai/schemastery";
-import { lstat, readdir, readFile } from "node:fs/promises";
+import { lstat, readdir, readFile, symlink, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 
-/**
- * Host HTTP endpoint serving Antigravity subagent run metadata and transcripts
- * from `~/.dsh/agy-runs/<parentSessionId>/` for the right-sidebar panel.
- * Named exports only so the Cordis loader preserves metadata.
- *
- * @module @douglarek/dsh-subagent-agy/panel
- */
 const name = "panel-subagent-agy";
 const inject = ["connection"];
 const RUNS_PATH = "/api/agy-runs";
 const MAX_RUNS = 50;
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
+const SAFE_CALL = /^[A-Za-z0-9._:-]{1,128}$/;
 const ALLOWED_FORMATS = new Set(["md", "jsonl"]);
 
 const Config = z.object({
 	transcriptDir: z.string().default("")
 });
 
-/** Resolve the configured transcript root, expanding a leading `~`. */
+
 function transcriptRoot(configured) {
 	if (!configured) return resolve(homedir(), ".dsh", "agy-runs");
 	if (configured === "~") return resolve(homedir());
@@ -30,14 +24,14 @@ function transcriptRoot(configured) {
 	return resolve(configured);
 }
 
-/** Validate a single path segment against the strict allowlist and traversal checks. */
+
 function isSafeSegment(value) {
 	if (typeof value !== "string" || value.length === 0) return false;
 	if (value === "." || value === ".." || value.includes("..")) return false;
 	return SAFE_SEGMENT.test(value);
 }
 
-/** Join segments under `root` and assert the resolved path stays strictly inside `root`. */
+
 function resolveWithin(root, ...segments) {
 	const rootWithSep = root.endsWith(sep) ? root : root + sep;
 	const target = resolve(root, ...segments);
@@ -82,6 +76,9 @@ function parseMetaSummary(raw, stem) {
 		stopReason: typeof meta.stopReason === "string" ? meta.stopReason : null,
 		usage: meta.usage && typeof meta.usage === "object" ? meta.usage : null,
 		model: typeof meta.model === "string" ? meta.model : "",
+		callId: typeof meta.callId === "string" ? meta.callId : null,
+		title: typeof meta.title === "string" ? meta.title : "",
+		rootCallId: typeof meta.rootCallId === "string" ? meta.rootCallId : null,
 		status: deriveStatus(meta)
 	};
 }
@@ -92,8 +89,8 @@ function timestampMs(iso) {
 	return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** List up to 50 recent runs for one parent session, sorted newest first. */
-async function listSessionRuns(root, session) {
+/** List up to 50 runs of one session; `call` narrows to one tool call. */
+async function listSessionRuns(root, session, call) {
 	const sessionDir = resolveWithin(root, session);
 	if (sessionDir === null) return jsonResponse({ error: "invalid session path" }, 400);
 
@@ -105,7 +102,7 @@ async function listSessionRuns(root, session) {
 		}
 		entries = await readdir(sessionDir, { withFileTypes: true });
 	} catch (error) {
-		if (error?.code === "ENOENT") return jsonResponse({ session, runs: [] });
+		if (error?.code === "ENOENT") return jsonResponse({ session, ...call === undefined ? {} : { call }, runs: [] });
 		throw error;
 	}
 
@@ -120,9 +117,10 @@ async function listSessionRuns(root, session) {
 			const fileStat = await lstat(metaPath);
 			if (fileStat.isSymbolicLink() || !fileStat.isFile()) continue;
 			const raw = await readFile(metaPath, "utf8");
-			runs.push(parseMetaSummary(raw, stem));
+			const summary = await backfillTitle(sessionDir, stem, metaPath, parseMetaSummary(raw, stem));
+			if (call !== undefined && summary.callId !== call && summary.rootCallId !== call) continue;
+			runs.push(summary);
 		} catch {
-			// Skip unreadable or partially written metadata files without failing the list.
 		}
 	}
 
@@ -132,10 +130,10 @@ async function listSessionRuns(root, session) {
 		return b.stem.localeCompare(a.stem);
 	});
 
-	return jsonResponse({ session, runs: runs.slice(0, MAX_RUNS) });
+	return jsonResponse({ session, ...call === undefined ? {} : { call }, runs: runs.slice(0, MAX_RUNS) });
 }
 
-/** Read full markdown or incremental JSONL lines for one run. */
+
 async function readRunTranscript(root, session, run, format, offset) {
 	const fileName = `${run}.${format}`;
 	const filePath = resolveWithin(root, session, fileName);
@@ -167,6 +165,82 @@ async function readRunTranscript(root, session, run, format, offset) {
 	});
 }
 
+/** Read the ACP conversation title out of a transcript and cache it in the meta file. */
+async function backfillTitle(dir, stem, metaPath, summary) {
+	if (summary.title || summary.status === "running") return summary;
+	const jsonl = resolveWithin(dir, stem + ".jsonl");
+	if (jsonl === null) return summary;
+	try {
+		const info = await lstat(jsonl);
+		if (!info.isFile() || info.size > 8 * 1024 * 1024) return summary;
+		const text = await readFile(jsonl, "utf8");
+		let title = "";
+		for (const line of text.split("\n")) {
+			if (!line.includes("session_info_update")) continue;
+			try {
+				const event = JSON.parse(line);
+				if (typeof event.title === "string" && event.title.length > 0) {
+					title = event.title;
+					break;
+				}
+			} catch {}
+		}
+		if (!title) return summary;
+		summary.title = title;
+		try {
+			const meta = JSON.parse(await readFile(metaPath, "utf8"));
+			meta.title = title;
+			await writeFile(metaPath, JSON.stringify(meta, null, 2), "utf8");
+		} catch {}
+	} catch {}
+	return summary;
+}
+
+/** Repoint latest.md/latest.json at the newest remaining run, or drop them. */
+async function refreshLatest(dir) {
+	let newest;
+	try {
+		const entries = await readdir(dir);
+		for (const entry of entries) {
+			if (!entry.endsWith(".meta.json")) continue;
+			const stem = entry.slice(0, -".meta.json".length);
+			let started = 0;
+			try {
+				started = timestampMs(JSON.parse(await readFile(resolveWithin(dir, entry), "utf8")).startedAt);
+			} catch {}
+			if (newest === undefined || started > newest.started) newest = { stem, started };
+		}
+	} catch {}
+	for (const name of ["latest.md", "latest.json"]) {
+		try {
+			await unlink(resolveWithin(dir, name));
+		} catch {}
+	}
+	if (newest === undefined) return;
+	for (const [suffix, name] of [["md", "latest.md"], ["meta.json", "latest.json"]]) {
+		try {
+			await symlink(resolveWithin(dir, newest.stem + "." + suffix), resolveWithin(dir, name));
+		} catch {}
+	}
+}
+
+/** Delete one run's files and repoint the latest links. */
+async function deleteRun(root, session, run) {
+	const dir = resolveWithin(root, session);
+	if (dir === null) return jsonResponse({ error: "invalid session path" }, 400);
+	let removed = 0;
+	for (const suffix of ["meta.json", "md", "jsonl"]) {
+		const file = resolveWithin(dir, run + "." + suffix);
+		if (file === null) continue;
+		try {
+			await unlink(file);
+			removed += 1;
+		} catch {}
+	}
+	await refreshLatest(dir);
+	return jsonResponse({ session, run, removed });
+}
+
 function apply(ctx, config) {
 	const root = transcriptRoot(config.transcriptDir);
 
@@ -177,8 +251,11 @@ function apply(ctx, config) {
 			if (!session) return jsonResponse({ error: "missing session parameter" }, 400);
 			if (!isSafeSegment(session)) return jsonResponse({ error: "invalid session parameter" }, 400);
 
+			const call = url.searchParams.get("call");
+			if (call !== null && !SAFE_CALL.test(call)) return jsonResponse({ error: "invalid call parameter" }, 400);
+
 			const run = url.searchParams.get("run");
-			if (run === null) return await listSessionRuns(root, session);
+			if (run === null) return await listSessionRuns(root, session, call ?? void 0);
 
 			if (!isSafeSegment(run)) return jsonResponse({ error: "invalid run parameter" }, 400);
 			const format = url.searchParams.get("format") ?? "md";
@@ -194,6 +271,8 @@ function apply(ctx, config) {
 				offset = parsed;
 			}
 
+			if (request.method === "DELETE") return await deleteRun(root, session, run);
+
 			return await readRunTranscript(root, session, run, format, offset);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
@@ -206,7 +285,7 @@ function apply(ctx, config) {
 		() =>
 			ctx.connection.fetch.register({
 				path: RUNS_PATH,
-				methods: ["GET"],
+				methods: ["GET", "DELETE"],
 				requestBody: "buffered",
 				fetch: respond
 			}),

@@ -24,6 +24,8 @@ window.__ModuleLoader__.load({
       'row.details': 'Details',
       'row.hideDetails': 'Hide details',
       'row.session': 'session: {key}',
+      'run.delete': 'Delete',
+      'run.deleteConfirm': 'Delete?',
       'panel.heading': 'agy Subagent Runs',
       'panel.refresh': 'Refresh',
       'panel.loading': 'Loading runs…',
@@ -31,9 +33,15 @@ window.__ModuleLoader__.load({
       'panel.empty': 'No agy subagent runs recorded in this session yet.',
       'panel.noSession': 'No active session selected.',
       'panel.selectRun': 'Select a run to view its transcript.',
+      'panel.thisCall': 'This tool call · {id}',
+      'panel.showAll': 'All runs in this session',
+      'panel.noCallRun': 'No transcript is recorded for this tool call yet.',
+      'panel.emptyRun': 'This run recorded no transcript yet.',
+      'panel.thinking': 'Thinking',
       'panel.polling': 'Live polling (1.5s)',
       'panel.error': 'Load failed: {message}',
       'panel.modelDefault': 'default',
+      'panel.modelUnknown': 'model not recorded',
       'panel.noUsage': 'No token usage',
       'panel.usage': 'in {input} · out {output} · cache {cache} · thought {thought}',
       'panel.agySession': 'agy session: {id}',
@@ -60,6 +68,8 @@ window.__ModuleLoader__.load({
       'row.details': '详情',
       'row.hideDetails': '收起',
       'row.session': '会话键: {key}',
+      'run.delete': '删除',
+      'run.deleteConfirm': '确认删除?',
       'panel.heading': 'agy 子代理执行过程',
       'panel.refresh': '刷新',
       'panel.loading': '正在加载运行列表…',
@@ -67,9 +77,15 @@ window.__ModuleLoader__.load({
       'panel.empty': '当前会话还没有 agy 子代理运行记录。',
       'panel.noSession': '当前没有选中的会话。',
       'panel.selectRun': '请选择左侧或上方的运行记录以查看内容。',
+      'panel.thisCall': '本次调用 · {id}',
+      'panel.showAll': '查看本会话全部记录',
+      'panel.noCallRun': '这次调用还没有记录到执行过程。',
+      'panel.emptyRun': '这次运行还没有记录内容。',
+      'panel.thinking': '思考过程',
       'panel.polling': '实时轮询中 (1.5s)',
       'panel.error': '加载失败：{message}',
       'panel.modelDefault': '默认模型',
+      'panel.modelUnknown': '模型未记录',
       'panel.noUsage': '暂无词元统计',
       'panel.usage': '输入 {input} · 输出 {output} · 缓存 {cache} · 思考 {thought}',
       'panel.agySession': 'agy 会话: {id}',
@@ -113,20 +129,56 @@ window.__ModuleLoader__.load({
 .agy-run{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer;width:100%}
 .agy-run:hover{border-color:var(--dsw-alias-border-l2)}
 .agy-run[data-active="true"]{border-color:var(--dsw-alias-brand-primary,#4176e6);background:var(--dsw-alias-interactive-bg-hover)}
-.agy-run-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-.agy-run-time{font-weight:600;font-size:12px;font-variant-numeric:tabular-nums}
-.agy-run-badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:99px;font-size:10.5px;font-weight:500;flex:none;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 14%,transparent);color:var(--dsw-alias-label-secondary)}
+.agy-run-top{display:flex;align-items:center;gap:8px;min-width:0}
+.agy-run-time{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:12px;font-variant-numeric:tabular-nums}
+.agy-run-badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:99px;font-size:10.5px;font-weight:500;flex:none;margin-left:auto;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 14%,transparent);color:var(--dsw-alias-label-secondary)}
 .agy-run-badge[data-status="running"]{color:var(--dsw-static-blue-500,#3b82f6);background:color-mix(in srgb,var(--dsw-static-blue-500,#3b82f6) 14%,transparent)}
 .agy-run-badge[data-status="completed"]{color:var(--dsw-static-green-500,#22c55e);background:color-mix(in srgb,var(--dsw-static-green-500,#22c55e) 14%,transparent)}
 .agy-run-badge[data-status="error"],.agy-run-badge[data-status="refusal"]{color:var(--dsw-static-red-500,#ef4444);background:color-mix(in srgb,var(--dsw-static-red-500,#ef4444) 14%,transparent)}
 .agy-run-badge[data-status="aborted"],.agy-run-badge[data-status="max-tokens"]{color:var(--dsw-static-amber-500,#f59e0b);background:color-mix(in srgb,var(--dsw-static-amber-500,#f59e0b) 14%,transparent)}
 .agy-run-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;min-width:0}
-.agy-run-model{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code,ui-monospace,Menlo,monospace)}
-.agy-run-usage{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agy-run-model{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agy-run-usage{flex:none;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
+.agy-split{flex:none;height:8px;cursor:row-resize;position:relative;margin:0 12px}
+.agy-split::after{content:'';position:absolute;left:0;right:0;top:3px;height:2px;border-radius:2px;background:var(--dsw-alias-border-l1)}
+.agy-split:hover::after,.agy-split:active::after{background:var(--dsw-alias-border-l2)}
 .agy-viewer{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .agy-viewer-meta{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);flex:none}
 .agy-viewer-body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px}
-.agy-md{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--ds-font-family-code,ui-monospace,Menlo,monospace);font-size:12px;line-height:1.55;color:var(--dsw-alias-label-primary)}
+.agy-tx{display:flex;flex-direction:column;gap:10px;padding:2px 0}
+.agy-tx-text{font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary)}
+.agy-md-p{margin:0 0 8px;white-space:pre-wrap;word-break:break-word}
+.agy-md-p:last-child{margin-bottom:0}
+.agy-md-h{font-weight:600;margin:10px 0 6px}
+.agy-md-h1{font-size:15px}
+.agy-md-h2{font-size:14px}
+.agy-md-h3,.agy-md-h4,.agy-md-h5,.agy-md-h6{font-size:13px}
+.agy-md-ul{margin:0 0 8px;padding-left:18px}
+.agy-md-ul li{margin:2px 0;white-space:pre-wrap;word-break:break-word}
+.agy-md-quote{margin:0 0 8px;padding:2px 0 2px 10px;border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}
+.agy-md-hr{border:0;border-top:1px solid var(--dsw-alias-border-l1);margin:10px 0}
+.agy-tx-text code{font-family:var(--ds-font-family-code,ui-monospace,Menlo,monospace);font-size:11.5px;padding:1px 4px;border-radius:4px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}
+.agy-tx-text a{color:var(--dsw-static-blue-500,#3b82f6);text-decoration:none}
+.agy-tx-thought{border-left:2px solid var(--dsw-alias-border-l1);padding:2px 0 2px 10px;color:var(--dsw-alias-label-secondary);font-size:12px}
+.agy-tx-thought summary{cursor:pointer;color:var(--dsw-alias-label-tertiary);font-size:11.5px;user-select:none}
+.agy-tx-thought div{margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.agy-tx-plan{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.agy-code{margin:0;padding:8px 10px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font-family:var(--ds-font-family-code,ui-monospace,Menlo,monospace);font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto}
+.agy-tool{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.agy-tool-head{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.agy-tool-head:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.agy-tool-kind{flex:none;padding:1px 6px;border-radius:99px;border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:10.5px}
+.agy-tool-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agy-tool-status{flex:none;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}
+.agy-tool-status[data-status="completed"]{color:var(--dsw-static-green-500,#22c55e)}
+.agy-tool-status[data-status="failed"]{color:var(--dsw-static-red-500,#ef4444)}
+.agy-tool-status[data-status="in_progress"]{color:var(--dsw-static-blue-500,#3b82f6)}
+.agy-tool-chevron{flex:none;color:var(--dsw-alias-label-tertiary);font-size:10px}
+.agy-tool-body{display:flex;flex-direction:column;gap:6px;padding:0 10px 10px}
+.agy-tool-out{background:var(--dsw-alias-bg-base)}
+.agy-run-del{flex:none;margin-left:8px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11px;line-height:1;padding:3px 6px;border-radius:5px;cursor:pointer}
+.agy-run-del:hover{color:var(--dsw-static-red-500,#ef4444);border-color:color-mix(in srgb,var(--dsw-static-red-500,#ef4444) 45%,transparent)}
+.agy-run-del[data-armed="true"]{color:var(--dsw-static-red-500,#ef4444);border-color:color-mix(in srgb,var(--dsw-static-red-500,#ef4444) 55%,transparent);background:color-mix(in srgb,var(--dsw-static-red-500,#ef4444) 10%,transparent)}
 .agy-empty{padding:24px 16px;text-align:center;color:var(--dsw-alias-label-secondary);font-size:12.5px}
 `
 
@@ -356,7 +408,231 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function makePanel(fallbackT) {
+    function contentText(content) {
+      if (!content) return ''
+      if (Array.isArray(content)) return content.map(contentText).filter(Boolean).join('\n')
+      if (content.type === 'text') return content.text || ''
+      if (content.type === 'diff') return (content.path ? content.path + '\n' : '') + (content.newText || '')
+      if (content.content) return contentText(content.content)
+      return ''
+    }
+
+    function parseTranscript(raw) {
+      const items = []
+      const tools = new Map()
+      let open = null
+      const close = () => {
+        open = null
+      }
+      const push = (type, text) => {
+        if (!text) return
+        if (open && open.type === type) {
+          open.text += text
+          return
+        }
+        open = { type, text }
+        items.push(open)
+      }
+      for (const line of raw.split('\n')) {
+        if (!line) continue
+        let ev
+        try {
+          ev = JSON.parse(line)
+        } catch {
+          continue
+        }
+        const kind = ev.sessionUpdate
+        if (kind === 'agent_message_chunk') {
+          push('text', contentText(ev.content))
+          continue
+        }
+        if (kind === 'agent_thought_chunk') {
+          push('thought', contentText(ev.content))
+          continue
+        }
+        close()
+        if (kind === 'tool_call' || kind === 'tool_call_update') {
+          const id = ev.toolCallId || 'tool-' + items.length
+          let item = tools.get(id)
+          if (!item) {
+            item = { type: 'tool', id, title: '', name: '', kind: 'other', status: '', input: undefined, output: '' }
+            tools.set(id, item)
+            items.push(item)
+          }
+          if (ev.title) item.title = ev.title
+          if (ev.name) item.name = ev.name
+          if (ev.kind) item.kind = ev.kind
+          if (ev.status) item.status = ev.status
+          if (ev.rawInput !== undefined) item.input = ev.rawInput
+          const out = contentText(ev.content) || (ev.rawOutput === undefined ? '' : typeof ev.rawOutput === 'string' ? ev.rawOutput : JSON.stringify(ev.rawOutput, null, 2))
+          if (out) item.output = out
+          continue
+        }
+        if (kind === 'plan' && Array.isArray(ev.entries)) items.push({ type: 'plan', entries: ev.entries })
+      }
+      return items
+    }
+
+    function fileLinkAddress(sessionId, href) {
+      if (!sessionId) return ''
+      const path = href.startsWith('file://') ? decodeURIComponent(href.slice('file://'.length)) : href
+      if (!path.startsWith('/')) return ''
+      return 'dsh-resource://file/session/' + encodeURIComponent(sessionId) + '/' + path.split('/').map(encodeURIComponent).join('/')
+    }
+
+    function inlineNodes(text, key, openLink) {
+      const out = []
+      const re = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g
+      let last = 0
+      let match
+      let n = 0
+      while ((match = re.exec(text)) !== null) {
+        if (match.index > last) out.push(text.slice(last, match.index))
+        const token = match[0]
+        if (token.startsWith('`')) out.push(h('code', { key: key + 'c' + n++ }, token.slice(1, -1)))
+        else if (token.startsWith('**')) out.push(h('strong', { key: key + 'b' + n++ }, token.slice(2, -2)))
+        else {
+          const link = /\[([^\]]+)\]\(([^)]+)\)/.exec(token)
+          const href = link[2]
+          if (openLink && (href.startsWith('file://') || href.startsWith('/'))) {
+            out.push(
+              h(
+                'a',
+                {
+                  key: key + 'a' + n++,
+                  href: '#',
+                  title: href,
+                  onClick: (event) => {
+                    event.preventDefault()
+                    openLink(href)
+                  },
+                },
+                link[1],
+              ),
+            )
+          } else {
+            out.push(h('a', { key: key + 'a' + n++, href, target: '_blank', rel: 'noreferrer' }, link[1]))
+          }
+        }
+        last = match.index + token.length
+      }
+      if (last < text.length) out.push(text.slice(last))
+      return out
+    }
+
+    function markdownBlocks(text) {
+      const lines = text.split('\n')
+      const blocks = []
+      let i = 0
+      const isList = (line) => /^\s*([-*]|\d+\.)\s+/.test(line)
+      const isBlockStart = (line) => /^(#{1,6}\s|```|\s*([-*]|\d+\.)\s|>)/.test(line)
+      while (i < lines.length) {
+        const line = lines[i]
+        if (line.trim() === '') {
+          i++
+          continue
+        }
+        if (line.startsWith('```')) {
+          const buf = []
+          i++
+          while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++])
+          i++
+          blocks.push({ type: 'code', text: buf.join('\n') })
+          continue
+        }
+        const heading = /^(#{1,6})\s+(.*)$/.exec(line)
+        if (heading) {
+          blocks.push({ type: 'h', level: heading[1].length, text: heading[2] })
+          i++
+          continue
+        }
+        if (isList(line)) {
+          const items = []
+          while (i < lines.length && isList(lines[i])) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, ''))
+          blocks.push({ type: 'ul', items })
+          continue
+        }
+        if (/^\s*>/.test(line)) {
+          const buf = []
+          while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''))
+          blocks.push({ type: 'quote', text: buf.join('\n') })
+          continue
+        }
+        if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+          blocks.push({ type: 'hr' })
+          i++
+          continue
+        }
+        const buf = [line]
+        i++
+        while (i < lines.length && lines[i].trim() !== '' && !isBlockStart(lines[i])) buf.push(lines[i++])
+        blocks.push({ type: 'p', text: buf.join('\n') })
+      }
+      return blocks
+    }
+
+    function renderMarkdown(text, key, openLink) {
+      return markdownBlocks(text).map((block, index) => {
+        const k = key + '-' + index
+        if (block.type === 'code') return h('pre', { key: k, className: 'agy-code' }, block.text)
+        if (block.type === 'h') return h('div', { key: k, className: 'agy-md-h agy-md-h' + block.level }, inlineNodes(block.text, k, openLink))
+        if (block.type === 'ul') return h('ul', { key: k, className: 'agy-md-ul' }, block.items.map((item, j) => h('li', { key: j }, inlineNodes(item, k + j, openLink))))
+        if (block.type === 'quote') return h('blockquote', { key: k, className: 'agy-md-quote' }, inlineNodes(block.text, k, openLink))
+        if (block.type === 'hr') return h('hr', { key: k, className: 'agy-md-hr' })
+        return h('p', { key: k, className: 'agy-md-p' }, inlineNodes(block.text, k, openLink))
+      })
+    }
+
+    function ToolCard(props) {
+      const { item } = props
+      const [open, setOpen] = useState(false)
+      const status = item.status || 'pending'
+      const args = item.input === undefined || item.input === null ? '' : typeof item.input === 'string' ? item.input : JSON.stringify(item.input, null, 2)
+      const detail = args || item.output
+      return h(
+        'div',
+        { className: 'agy-tool', 'data-status': status },
+        h(
+          'button',
+          { type: 'button', className: 'agy-tool-head', onClick: () => detail && setOpen((v) => !v) },
+          h('span', { className: 'agy-tool-kind' }, item.kind || 'tool'),
+          h('span', { className: 'agy-tool-title' }, item.title || item.name || 'tool'),
+          h('span', { className: 'agy-tool-status', 'data-status': status }, status),
+          detail ? h('span', { className: 'agy-tool-chevron' }, open ? '▾' : '▸') : null,
+        ),
+        open && detail
+          ? h(
+              'div',
+              { className: 'agy-tool-body' },
+              args ? h('pre', { className: 'agy-code' }, args) : null,
+              item.output ? h('pre', { className: 'agy-code agy-tool-out' }, item.output) : null,
+            )
+          : null,
+      )
+    }
+
+    function Transcript(props) {
+      const { items, t, openFile } = props
+      return h(
+        'div',
+        { className: 'agy-tx' },
+        items.map((item, index) => {
+          if (item.type === 'text') return h('div', { key: index, className: 'agy-tx-text' }, renderMarkdown(item.text, 't' + index, openFile))
+          if (item.type === 'thought')
+            return h('details', { key: index, className: 'agy-tx-thought' }, h('summary', null, t('panel.thinking')), h('div', null, item.text))
+          if (item.type === 'tool') return h(ToolCard, { key: index, item })
+          if (item.type === 'plan')
+            return h(
+              'div',
+              { key: index, className: 'agy-tx-plan' },
+              item.entries.map((entry, i) => h('div', { key: i }, '· ' + (entry.status || '') + ' ' + (entry.content || ''))),
+            )
+          return null
+        }),
+      )
+    }
+
+    function makePanel(fallbackT, openFileAt) {
       return function AgyRunsPanel(props) {
         const t = props.t || fallbackT
         const tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : null
@@ -365,10 +641,14 @@ window.__ModuleLoader__.load({
         const navRevision = tab?.navigation?.revision ?? 0
         const navParams = tab?.navigation?.params
         const sessionId = props.sessionId || navParams?.sessionId || ''
+        const navCallId = typeof navParams?.callId === 'string' ? navParams.callId : ''
 
+        const [callFilter, setCallFilter] = useState(navCallId)
+        const [confirmStem, setConfirmStem] = useState('')
+        const [listHeight, setListHeight] = useState(220)
         const [runs, setRuns] = useState([])
         const [selectedStem, setSelectedStem] = useState('')
-        const [markdown, setMarkdown] = useState('')
+        const [events, setEvents] = useState([])
         const [loadingRuns, setLoadingRuns] = useState(false)
         const [loadingMd, setLoadingMd] = useState(false)
         const [error, setError] = useState('')
@@ -379,7 +659,10 @@ window.__ModuleLoader__.load({
             if (!sessionId) return
             setLoadingRuns(true)
             try {
-              const data = await fetchJson(`${API_PATH}?session=${encodeURIComponent(sessionId)}`, signal)
+              const query =
+                `${API_PATH}?session=${encodeURIComponent(sessionId)}` +
+                (callFilter ? `&call=${encodeURIComponent(callFilter)}` : '')
+              const data = await fetchJson(query, signal)
               const list = Array.isArray(data?.runs) ? data.runs : []
               setRuns(list)
               setError('')
@@ -397,23 +680,61 @@ window.__ModuleLoader__.load({
               if (!signal?.aborted) setLoadingRuns(false)
             }
           },
-          [sessionId],
+          [sessionId, callFilter],
+        )
+
+        const startResize = useCallback(
+          (event) => {
+            event.preventDefault()
+            const startY = event.clientY
+            const startHeight = listHeight
+            const move = (moveEvent) => {
+              const next = startHeight + (moveEvent.clientY - startY)
+              setListHeight(Math.max(80, Math.min(next, 640)))
+            }
+            const stop = () => {
+              window.removeEventListener('pointermove', move)
+              window.removeEventListener('pointerup', stop)
+            }
+            window.addEventListener('pointermove', move)
+            window.addEventListener('pointerup', stop)
+          },
+          [listHeight],
+        )
+
+        const removeRun = useCallback(
+          async (stem) => {
+            if (!sessionId || !stem) return
+            setConfirmStem('')
+            try {
+              const res = await fetch(
+                `${API_PATH}?session=${encodeURIComponent(sessionId)}&run=${encodeURIComponent(stem)}`,
+                { method: 'DELETE' },
+              )
+              if (!res.ok) throw new Error(`HTTP ${res.status}`)
+              setSelectedStem((current) => (current === stem ? '' : current))
+              await loadRuns(undefined, false)
+            } catch (err) {
+              setError(err instanceof Error ? err.message : String(err))
+            }
+          },
+          [sessionId, loadRuns],
         )
 
         const loadTranscript = useCallback(
           async (stem, signal) => {
             if (!sessionId || !stem) {
-              setMarkdown('')
+              setEvents([])
               return
             }
             setLoadingMd(true)
             try {
               const text = await fetchText(
-                `${API_PATH}?session=${encodeURIComponent(sessionId)}&run=${encodeURIComponent(stem)}&format=md`,
+                `${API_PATH}?session=${encodeURIComponent(sessionId)}&run=${encodeURIComponent(stem)}&format=jsonl`,
                 signal,
               )
               if (signal?.aborted) return
-              setMarkdown(text)
+              setEvents(parseTranscript(text))
               setError('')
             } catch (err) {
               if (signal?.aborted) return
@@ -429,19 +750,24 @@ window.__ModuleLoader__.load({
           if (!sessionId) {
             setRuns([])
             setSelectedStem('')
-            setMarkdown('')
+            setEvents([])
             return
           }
           const controller = new AbortController()
           const navChanged = lastNavRevisionRef.current !== navRevision
           lastNavRevisionRef.current = navRevision
+          if (navChanged && navCallId !== callFilter) {
+            // A new navigation carries its own tool call; adopt it before loading.
+            setCallFilter(navCallId)
+            return () => controller.abort()
+          }
           loadRuns(controller.signal, navChanged)
           return () => controller.abort()
-        }, [sessionId, navRevision, loadRuns])
+        }, [sessionId, navRevision, navCallId, callFilter, loadRuns])
 
         useEffect(() => {
           if (!sessionId || !selectedStem) {
-            setMarkdown('')
+            setEvents([])
             return
           }
           const controller = new AbortController()
@@ -525,9 +851,25 @@ window.__ModuleLoader__.load({
             ),
           ),
           error ? h('div', { className: 'agy-panel-err' }, t('panel.error', { message: error })) : null,
-          h(
+          callFilter
+            ? h(
+                'div',
+                { className: 'agy-panel-head' },
+                h('div', { className: 'agy-panel-title' }, t('panel.thisCall', { id: callFilter })),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'agy-panel-btn',
+                    onClick: () => setCallFilter(''),
+                  },
+                  t('panel.showAll'),
+                ),
+              )
+            : null,
+          !callFilter ? h(
             'div',
-            { className: 'agy-panel-list' },
+            { className: 'agy-panel-list', style: { maxHeight: listHeight } },
             loadingRuns && runs.length === 0
               ? h('div', { className: 'agy-empty' }, t('panel.loading'))
               : runs.length === 0
@@ -537,11 +879,12 @@ window.__ModuleLoader__.load({
                     const duration = formatDuration(run.startedAt, run.endedAt)
                     const active = run.stem === selectedStem
                     return h(
-                      'button',
+                      'div',
                       {
                         key: run.stem,
-                        type: 'button',
                         className: 'agy-run',
+                        role: 'button',
+                        tabIndex: 0,
                         'data-active': active,
                         onClick: () => setSelectedStem(run.stem),
                       },
@@ -551,19 +894,44 @@ window.__ModuleLoader__.load({
                         h(
                           'span',
                           { className: 'agy-run-time' },
-                          duration ? `${formatTime(run.startedAt)} · ${duration}` : formatTime(run.startedAt),
+                          run.title || (duration ? `${formatTime(run.startedAt)} · ${duration}` : formatTime(run.startedAt)),
                         ),
                         h('span', { className: 'agy-run-badge', 'data-status': status }, t(runStatusKey(status))),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'agy-run-del',
+                            'data-armed': confirmStem === run.stem,
+                            title: t('run.delete'),
+                            onClick: (event) => {
+                              event.stopPropagation()
+                              if (confirmStem === run.stem) removeRun(run.stem)
+                              else setConfirmStem(run.stem)
+                            },
+                          },
+                          confirmStem === run.stem ? t('run.deleteConfirm') : '×',
+                        ),
                       ),
                       h(
                         'div',
                         { className: 'agy-run-meta' },
-                        h('span', { className: 'agy-run-model' }, run.model || t('panel.modelDefault')),
+                        h(
+                          'span',
+                          { className: 'agy-run-model' },
+                          [
+                            run.title ? (duration ? `${formatTime(run.startedAt)} · ${duration}` : formatTime(run.startedAt)) : '',
+                            run.model || t('panel.modelUnknown'),
+                          ]
+                            .filter(Boolean)
+                            .join(' · '),
+                        ),
                         h('span', { className: 'agy-run-usage' }, formatUsage(run.usage, t)),
                       ),
                     )
                   }),
-          ),
+          ) : null,
+          !callFilter ? h('div', { className: 'agy-split', onPointerDown: startResize }) : null,
           h(
             'div',
             { className: 'agy-viewer' },
@@ -571,6 +939,7 @@ window.__ModuleLoader__.load({
               ? h(
                   'div',
                   { className: 'agy-viewer-meta' },
+                  selectedRun.title ? h('span', null, selectedRun.title) : null,
                   h('span', null, t('panel.runId', { id: selectedRun.runId || selectedRun.stem })),
                   selectedRun.sessionId ? h('span', null, t('panel.agySession', { id: selectedRun.sessionId })) : null,
                   selectedRun.usage ? h('span', null, formatUsage(selectedRun.usage, t)) : null,
@@ -579,11 +948,15 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'agy-viewer-body' },
-              !selectedStem
+              callFilter && runs.length === 0
+                ? h('div', { className: 'agy-empty' }, t('panel.noCallRun'))
+                : !selectedStem
                 ? h('div', { className: 'agy-empty' }, t('panel.selectRun'))
-                : loadingMd && !markdown
+                : loadingMd && events.length === 0
                   ? h('div', { className: 'agy-empty' }, t('panel.loadingMd'))
-                  : h('pre', { className: 'agy-md' }, markdown),
+                  : events.length === 0
+                    ? h('div', { className: 'agy-empty' }, t('panel.emptyRun'))
+                    : h(Transcript, { items: events, t, openFile: (href) => openFileAt(sessionId, href) }),
             ),
           ),
         )
@@ -606,6 +979,7 @@ window.__ModuleLoader__.load({
             ctx.sidebarRightTabs.register({
               id: TAB_ID,
               kind: TAB_KIND,
+              keepMounted: true,
               title: () => fallbackT('tab.title'),
               guide: [
                 {
@@ -619,7 +993,15 @@ window.__ModuleLoader__.load({
           'subagent-agy: sidebar tab type',
         )
 
-        const AgyRunsPanel = makePanel(fallbackT)
+        const openFileAt = (sessionId, href) => {
+          try {
+            const address = fileLinkAddress(sessionId, href)
+            if (address) ctx.sidebarRight?.openResource?.(address)
+          } catch (error) {
+            ctx.logger?.warn?.('subagent-agy: open file failed', error)
+          }
+        }
+        const AgyRunsPanel = makePanel(fallbackT, openFileAt)
         ctx.effect(
           () =>
             ctx.slots.inject('sidebar.right.pane.tab', () =>
