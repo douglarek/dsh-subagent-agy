@@ -6,6 +6,9 @@ import { join, resolve, sep } from "node:path";
 const name = "panel-subagent-agy";
 const inject = ["connection"];
 const RUNS_PATH = "/api/agy-runs";
+const WATCH_PATH = "/api/agy-runs/watch";
+const WATCH_TIMEOUT_MS = 20000;
+const BUS = Symbol.for("dsh-subagent-agy:events");
 const MAX_RUNS = 50;
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
 const SAFE_CALL = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -241,6 +244,49 @@ async function deleteRun(root, session, run) {
 	return jsonResponse({ session, run, removed });
 }
 
+/** In-process run-event bus shared with the provider. */
+function eventBus() {
+	if (globalThis[BUS] === undefined) {
+		globalThis[BUS] = {
+			listeners: new Set(),
+			bump(sessionId) {
+				for (const listener of this.listeners) {
+					try {
+						listener(sessionId);
+					} catch {}
+				}
+			}
+		};
+	}
+	return globalThis[BUS];
+}
+
+/** Answer once the session's run set changes, or after the timeout with changed:false. */
+async function watchRuns(request) {
+	const url = new URL(request.url, "http://localhost");
+	const session = url.searchParams.get("session");
+	if (session === null || !isSafeSegment(session)) return jsonResponse({ error: "invalid session parameter" }, 400);
+	const bus = eventBus();
+	return await new Promise((resolve) => {
+		let settled = false;
+		const finish = (changed) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			bus.listeners.delete(onBump);
+			resolve(jsonResponse({ changed }));
+		};
+		const onBump = (changedSession) => {
+			if (changedSession === undefined || changedSession === session) finish(true);
+		};
+		const timer = setTimeout(() => finish(false), WATCH_TIMEOUT_MS);
+		bus.listeners.add(onBump);
+		try {
+			request.signal?.addEventListener?.("abort", () => finish(false), { once: true });
+		} catch {}
+	});
+}
+
 function apply(ctx, config) {
 	const root = transcriptRoot(config.transcriptDir);
 
@@ -280,6 +326,17 @@ function apply(ctx, config) {
 			return jsonResponse({ error: message }, 500);
 		}
 	};
+
+	ctx.effect(
+		() =>
+			ctx.connection.fetch.register({
+				path: WATCH_PATH,
+				methods: ["GET"],
+				requestBody: "buffered",
+				fetch: watchRuns
+			}),
+		"panel-subagent-agy: watch route"
+	);
 
 	ctx.effect(
 		() =>

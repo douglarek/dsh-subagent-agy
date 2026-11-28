@@ -496,6 +496,16 @@ function resolveCommand(command) {
 	return command;
 }
 
+/** In-process run-event bus shared with the panel route. */
+function bumpRun(sessionId) {
+	const key = Symbol.for("dsh-subagent-agy:events");
+	const bus = globalThis[key];
+	if (bus === void 0) return;
+	try {
+		bus.bump(sessionId);
+	} catch {}
+}
+
 /** Default transcript root: one directory per parent Session under the DSH home. */
 function defaultTranscriptRoot() {
 	return join(homedir(), ".dsh", "agy-runs");
@@ -643,6 +653,7 @@ var RunTranscript = class {
 	}
 	async finish(extra) {
 		this.terminal = { ...this.terminal, ...extra, endedAt: new Date().toISOString() };
+		bumpRun(this.meta.parentSessionId);
 		if (this.lastKind === "thought") await this.block("\n\n</details>\n");
 		if (this.replayed > 0) await this.block(`\n\n_(replayed ${this.replayed} history updates from the resumed conversation)_\n`);
 		const usage = extra.usage;
@@ -750,6 +761,7 @@ var AcpProvider = class {
 			warn: (error) => this.ctx.logger.warn(`subagent-agy "${this.name}": transcript unavailable: ${toError(error).message}`)
 		});
 		await transcript.init();
+		bumpRun(parentSessionId);
 		const resumeSessionId = this.config.reuseSession ? await readSessionRecord(recordPath, cwd) : void 0;
 		try {
 			return await startAcpRun(request, {

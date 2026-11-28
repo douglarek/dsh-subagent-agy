@@ -786,6 +786,34 @@ window.__ModuleLoader__.load({
         )
 
         useEffect(() => {
+          if (!sessionId || !visible) return
+          let stopped = false
+          const controller = new AbortController()
+          const pump = async () => {
+            while (!stopped) {
+              try {
+                const res = await fetch(`${API_PATH}/watch?session=${encodeURIComponent(sessionId)}`, { signal: controller.signal })
+                if (stopped) return
+                if (res.ok) {
+                  const data = await res.json().catch(() => null)
+                  if (data && data.changed) await loadRuns(undefined, false)
+                } else {
+                  await new Promise((resolve) => setTimeout(resolve, 3000))
+                }
+              } catch {
+                if (stopped) return
+                await new Promise((resolve) => setTimeout(resolve, 3000))
+              }
+            }
+          }
+          pump()
+          return () => {
+            stopped = true
+            controller.abort()
+          }
+        }, [sessionId, visible, loadRuns])
+
+        useEffect(() => {
           if (!sessionId || !visible || !hasRunning) return
           let active = true
           let inFlight = null
@@ -803,7 +831,7 @@ window.__ModuleLoader__.load({
             const controller = new AbortController()
             inFlight = controller
             loadRuns(controller.signal, false)
-            if (selectedStem) {
+            if (hasRunning && selectedStem) {
               loadTranscript(selectedStem, controller.signal)
             }
           }, POLL_MS)
