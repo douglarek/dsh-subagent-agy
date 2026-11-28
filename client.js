@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
 
     const EN = {
       'tab.title': 'agy Runs',
-      'tab.description': 'Inspect Antigravity (agy) subagent transcripts',
+      'tab.description': 'Inspect the subagent execution details',
       'row.title': 'subagent_agy',
       'row.preparing': 'Preparing…',
       'row.running': 'Dispatched',
@@ -57,7 +57,7 @@ window.__ModuleLoader__.load({
 
     const ZH = {
       'tab.title': 'agy 执行记录',
-      'tab.description': '查看 Antigravity (agy) 子代理执行过程与 transcript',
+      'tab.description': '查看子代理执行详细过程',
       'row.title': 'subagent_agy',
       'row.preparing': '准备中…',
       'row.running': '派发中',
